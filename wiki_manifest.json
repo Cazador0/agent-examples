@@ -1,0 +1,170 @@
+[
+  {
+    "path": ".",
+    "tier": "mixed",
+    "files": 34,
+    "code_files": 5,
+    "wiki_file": "WIKI.md"
+  },
+  {
+    "path": "uat/agent-src",
+    "tier": "docs",
+    "files": 1,
+    "code_files": 0,
+    "wiki_file": "uat/agent-src/WIKI.md"
+  },
+  {
+    "path": "uat/uat-analytics-kit",
+    "tier": "docs",
+    "files": 31,
+    "code_files": 5,
+    "wiki_file": "uat/uat-analytics-kit/WIKI.md"
+  },
+  {
+    "path": "uat/uat-analytics-kit/.claude",
+    "tier": "config",
+    "files": 12,
+    "code_files": 1,
+    "wiki_file": "uat/uat-analytics-kit/.claude/WIKI.md"
+  },
+  {
+    "path": "uat/uat-analytics-kit/.claude/agents",
+    "tier": "docs",
+    "files": 1,
+    "code_files": 0,
+    "wiki_file": "uat/uat-analytics-kit/.claude/agents/WIKI.md"
+  },
+  {
+    "path": "uat/uat-analytics-kit/.claude/skills/uat-ledger",
+    "tier": "docs",
+    "files": 2,
+    "code_files": 1,
+    "wiki_file": "uat/uat-analytics-kit/.claude/skills/uat-ledger/WIKI.md"
+  },
+  {
+    "path": "uat/uat-analytics-kit/.claude/skills/uat-ledger/scripts",
+    "tier": "code",
+    "files": 1,
+    "code_files": 1,
+    "wiki_file": "uat/uat-analytics-kit/.claude/skills/uat-ledger/scripts/WIKI.md"
+  },
+  {
+    "path": "uat/uat-analytics-kit/.claude/skills/uat-report",
+    "tier": "docs",
+    "files": 2,
+    "code_files": 0,
+    "wiki_file": "uat/uat-analytics-kit/.claude/skills/uat-report/WIKI.md"
+  },
+  {
+    "path": "uat/uat-analytics-kit/.claude/skills/uat-stack-generic",
+    "tier": "docs",
+    "files": 3,
+    "code_files": 0,
+    "wiki_file": "uat/uat-analytics-kit/.claude/skills/uat-stack-generic/WIKI.md"
+  },
+  {
+    "path": "uat/uat-analytics-kit/.claude/skills/uat-stack-guidewire",
+    "tier": "docs",
+    "files": 1,
+    "code_files": 0,
+    "wiki_file": "uat/uat-analytics-kit/.claude/skills/uat-stack-guidewire/WIKI.md"
+  },
+  {
+    "path": "uat/uat-analytics-kit/.claude/skills/uat-writeback",
+    "tier": "docs",
+    "files": 1,
+    "code_files": 0,
+    "wiki_file": "uat/uat-analytics-kit/.claude/skills/uat-writeback/WIKI.md"
+  },
+  {
+    "path": "uat/uat-analytics-kit/.claude/skills/uat-writeback-apply",
+    "tier": "docs",
+    "files": 1,
+    "code_files": 0,
+    "wiki_file": "uat/uat-analytics-kit/.claude/skills/uat-writeback-apply/WIKI.md"
+  },
+  {
+    "path": "uat/uat-analytics-kit/agent-src",
+    "tier": "docs",
+    "files": 1,
+    "code_files": 0,
+    "wiki_file": "uat/uat-analytics-kit/agent-src/WIKI.md"
+  },
+  {
+    "path": "uat/uat-analytics-kit/backtest",
+    "tier": "data",
+    "files": 2,
+    "code_files": 0,
+    "wiki_file": "uat/uat-analytics-kit/backtest/WIKI.md"
+  },
+  {
+    "path": "uat/uat-analytics-kit/config",
+    "tier": "config",
+    "files": 1,
+    "code_files": 0,
+    "wiki_file": "uat/uat-analytics-kit/config/WIKI.md"
+  },
+  {
+    "path": "uat/uat-analytics-kit/examples/synthetic",
+    "tier": "code",
+    "files": 1,
+    "code_files": 1,
+    "wiki_file": "uat/uat-analytics-kit/examples/synthetic/WIKI.md"
+  },
+  {
+    "path": "uat/uat-analytics-kit/ledger",
+    "tier": "data",
+    "files": 4,
+    "code_files": 0,
+    "wiki_file": "uat/uat-analytics-kit/ledger/WIKI.md"
+  },
+  {
+    "path": "uat/uat-analytics-kit/ledger/snapshots",
+    "tier": "data",
+    "files": 1,
+    "code_files": 0,
+    "wiki_file": "uat/uat-analytics-kit/ledger/snapshots/WIKI.md"
+  },
+  {
+    "path": "uat/uat-analytics-kit/reports",
+    "tier": "data",
+    "files": 1,
+    "code_files": 0,
+    "wiki_file": "uat/uat-analytics-kit/reports/WIKI.md"
+  },
+  {
+    "path": "uat/uat-analytics-kit/tests",
+    "tier": "tests",
+    "files": 1,
+    "code_files": 1,
+    "wiki_file": "uat/uat-analytics-kit/tests/WIKI.md"
+  },
+  {
+    "path": "uat/uat-analytics-kit/tools",
+    "tier": "code",
+    "files": 2,
+    "code_files": 2,
+    "wiki_file": "uat/uat-analytics-kit/tools/WIKI.md"
+  },
+  {
+    "path": "uat/uat-analytics-kit/writeback/applied",
+    "tier": "data",
+    "files": 1,
+    "code_files": 0,
+    "wiki_file": "uat/uat-analytics-kit/writeback/applied/WIKI.md"
+  },
+  {
+    "path": "uat/uat-analytics-kit/writeback/approved",
+    "tier": "data",
+    "files": 1,
+    "code_files": 0,
+    "wiki_file": "uat/uat-analytics-kit/writeback/approved/WIKI.md"
+  },
+  {
+    "path": "uat/uat-analytics-kit/writeback/proposed",
+    "tier": "data",
+    "files": 1,
+    "code_files": 0,
+    "wiki_file": "uat/uat-analytics-kit/writeback/proposed/WIKI.md"
+  }
+]
