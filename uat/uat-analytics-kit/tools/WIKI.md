@@ -44,5 +44,57 @@ _None._
 - Tests that import this folder: _none_
 <!-- wiki:auto:end -->
 <!-- wiki:narrative:start -->
-_Narrative pending._
+## Purpose
+
+Two small scripts support the agent. `build_agent.py` turns the annotated agent source into the lean file Claude Code loads. `stop_gate.py` is an optional hook that keeps a run alive while the ledger fails validation. Developers call the first by hand after editing the source. Claude Code calls the second, only if the user adds the hook to the agent frontmatter (the kit README, "Hardening").
+
+## How it works
+
+`build_agent.py`:
+1. `main` (`build_agent.py:131`) reads `agent-src/uat.agent.md` (or `--src`) and calls `build`.
+2. `build` (`:106`) splits the frontmatter from the body with `split_frontmatter` (`:31`), which needs `---` on line 1 and a closing `---`.
+3. `strip_frontmatter_comments` (`:41`) drops `#` lines and blank lines in the frontmatter.
+4. `strip_html_comments` (`:51`) removes `<!-- -->` in the body, including multi-line comments. It leaves fenced code blocks alone. A line that held only a comment is removed.
+5. `collapse_blank_runs` (`:89`) reduces runs of blank lines to one and trims the ends.
+6. `build` checks that `name` and `description` exist and that the body is non-empty. If PyYAML is installed it parses the frontmatter too. Then it prepends `BANNER`, a two-line "GENERATED ... do not edit" notice.
+7. Without `--check`, `main` writes `.claude/agents/uat.agent.md` and prints word counts for source, twin and system prompt. With `--check`, it writes nothing and exits 1 when the twin is missing or differs.
+
+`stop_gate.py`:
+1. Reads the hook event as JSON from stdin (`stop_gate.py:23`). A parse failure is treated as an empty event.
+2. If `stop_hook_active` is true, returns 0 (`:26`). This stops an endless loop when the agent cannot repair the ledger.
+3. Takes the project root from `CLAUDE_PROJECT_DIR`, then the event's `cwd`, then `.`.
+4. Returns 0 if the ledger script or `ledger/bugs.jsonl` is missing or the file is empty (`:31`).
+5. Runs `uat_ledger.py validate --root <root>` (`:33`). Exit 0 from the validator returns 0.
+6. Otherwise writes up to 15 errors to stderr, with "(and N more)", and returns 2 (`:45`). Exit code 2 blocks the stop and feeds stderr to the agent as its next instruction.
+
+## Key data structures
+
+None. Constants in `build_agent.py`: `ROOT`, `DEFAULT_SRC`, `DEFAULT_OUT`, `BANNER`. `stop_gate.py` reads the hook JSON fields `stop_hook_active` and `cwd`, and the validator JSON field `errors`.
+
+## Algorithms and business logic
+
+- The build never edits instruction text. If source and twin disagree, the source wins and the build resyncs them (docstring, `:12`).
+- Comments inside fenced code blocks stay, because they may be examples the agent must see.
+- The `--check` flag is how CI or a test detects a stale twin. The tests compare the file to `build()` output instead of calling the flag.
+- The stop gate fails open. Any missing piece lets the run end, so a broken setup cannot trap the agent.
+
+## Relationships
+
+- `build_agent.py` imports argparse, re, sys, pathlib, and `yaml` when available. It reads `agent-src/uat.agent.md` and writes `.claude/agents/uat.agent.md`.
+- `stop_gate.py` imports json, os, subprocess, sys, pathlib, and runs `.claude/skills/uat-ledger/scripts/uat_ledger.py`. It reads the env var `CLAUDE_PROJECT_DIR`.
+- `.claude/settings.json` allows `python3 tools/build_agent.py *` without a prompt. It has no rule for `stop_gate.py`, which Claude Code runs as a hook.
+- `tests/test_kit.py` imports `build_agent` and runs `stop_gate.py` as a subprocess.
+- No network calls.
+
+## Extension points and gotchas
+
+- Add a new strip rule as another function in the `build` pipeline. Keep it out of fenced code.
+- `strip_frontmatter_comments` drops every line that starts with `#` after leading spaces. A YAML block scalar that holds a line starting with `#` would lose it.
+- The required-field check in `build` is a regex on top-level keys (`:110`), separate from the PyYAML parse.
+- The repository holds a second copy of the source at `uat/agent-src/uat.agent.md`. The build reads only the kit-level copy. Whether the two stay equal is unclear from code.
+- The stop gate validates the whole ledger, so an old error in any release blocks every run until fixed.
+
+## Tests
+
+`tests/test_kit.py` covers `build` in `LeanTwin` (twin is current, comments removed, comments in code fences kept, every instruction line survives) and the gate in `StopGate` (blocks on an invalid ledger with exit 2, passes a valid one, loop guard, empty project). Untested: the `--check` CLI path, unclosed frontmatter and unclosed HTML comment errors, the 15-error cap, and `cwd` fallback.
 <!-- wiki:narrative:end -->

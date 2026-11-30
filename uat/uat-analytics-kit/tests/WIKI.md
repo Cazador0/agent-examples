@@ -94,5 +94,50 @@ _None._
 - Tests that import this folder: _none_
 <!-- wiki:auto:end -->
 <!-- wiki:narrative:start -->
-_Narrative pending._
+## Purpose
+
+`test_kit.py` pins the deterministic parts of the UAT kit: the ledger script, the agent build tool, the stop hook, and the shape of the skill and config files. Run it from `uat/uat-analytics-kit/` with `python3 -m unittest discover -s tests`. It has 43 tests and passes in about 3 seconds. It uses only the standard library, except one test that needs PyYAML and skips without it.
+
+## Fixtures and fakes
+
+- `load` (`test_kit.py:21`) imports a script by path. `L` is `uat_ledger.py` and `B` is `build_agent.py` (`:30`, `:31`).
+- `run(*args)` (`:32`) runs the ledger script as a subprocess and returns the CompletedProcess.
+- `bug(key, release, **over)` (`:36`) returns a valid standard-depth record (Suspected, category TEST, 3 impact). Keyword arguments override fields.
+- `make(tmp, counts, statuses, bugs, exposure)` (`:45`) builds a temporary ledger. Releases are named R1, R2 and so on. The `exposure` list fills the `stories` column only. If `bugs` is omitted it creates `counts[i]` bugs per release, keyed `K-<release>-<n>`.
+- Every test works in `tempfile.TemporaryDirectory()`. Nothing touches the real `ledger/`.
+- `Acceptance.setup` (`:262`) builds n bugs with team category TEST and a CSV answer key. Parameters choose wrong categories, Confirmed bugs, verdicts and which bugs are unclear.
+- `StopGate.project` (`:512`) copies the script into a fake project tree under `.claude/skills/uat-ledger/scripts/`.
+
+## What the suite pins
+
+Validate (8 tests):
+- A clean record passes. A Confirmed cause needs evidence. Quick depth cannot confirm. Origin needs proof.
+- Unknown release, bad enum code, duplicate key and impact score 9 each fail. Missing standard fields fail.
+- `--expect` reports a missing input bug. The CLI exits 0 on a valid ledger and 1 on an invalid one.
+
+Stats (4 tests): counts and shares with hand-computed values (2 of 3 classified are automatable, 0.6667). Patterns need 2 bugs and keep keys. An open release is excluded from trend. Rates per 100 are 10.0 and 25.0 for exposures 50 and 40. Only completely filled measures are marked complete.
+
+Forecast (6 tests): stage 0 shows nothing. Stage 1 gives low 11, high 16, point 13. Stage 2 matches hand calculation: naive error 3.75, mean 1.754, median 2.0, range 10.5 to 15.5. A steady climb reports the naive baseline. Exposure is used only when trusted, complete and planned. The low end never goes below 0.
+
+Freeze, export, report (3 tests): a snapshot is write-once. Upsert into a frozen release is blocked, `--force` allows it, and validate then reports drift. Upsert merges by key and stamps `run_id`. Markdown and HTML reports show "Owner TBD" and "Stage 1", and HTML escapes `<b>` and `<i>`.
+
+Acceptance (10 tests): 19 of 20 categories pass, 18 of 20 fail. One wrong Confirmed cause fails. An unjudged Confirmed cause gives "incomplete". Held-back rate is 4 of 5 = 0.8 and is compared with a baseline. A sample of 10 fails the size check. Bad answer files raise SystemExit. The CLI exit codes are 1, 0 and 2. The README rehearsal runs end to end on synthetic data. Template headers and profile numbers match the command defaults.
+
+Lean twin (3 tests): the generated agent equals `build()` of the source. Stripping removes comments only, and keeps comments inside code fences. Every non-blank source line survives in the twin.
+
+Kit files (7 tests): six skills exist with `name` and `description`. Only `uat-writeback-apply` has `disable-model-invocation: true`. The example record in `uat-ledger/SKILL.md` validates. The write-back example batch has a header whose `actions` count matches the lines. The twin names five skills and never `uat-writeback-apply`. The profile parses (needs PyYAML). `settings.json` allows only `Bash(python3 ... *)` rules.
+
+Stop gate (2 tests): exit 2 with the validator message on an invalid ledger, 0 on a valid one. The loop guard and an empty project (no ledger) exit 0.
+
+## Relationships
+
+- Imports: csv, importlib, json, os, pathlib, shutil, subprocess, sys, tempfile, unittest, and `yaml` (optional).
+- Targets: `.claude/skills/uat-ledger/scripts/uat_ledger.py`, `tools/build_agent.py`, `tools/stop_gate.py`, `examples/synthetic/make_synthetic.py`, `agent-src/uat.agent.md`, `.claude/agents/uat.agent.md`, all `SKILL.md` files, `config/uat-profile.yaml`, `backtest/*.template.csv`, `.claude/settings.json`.
+- Tests read the real source files and fail when they drift. Edit the agent source without rebuilding and `LeanTwin` fails with "run: python3 tools/build_agent.py".
+
+## Gotchas
+
+- `StopGate.gate` sets `CLAUDE_PROJECT_DIR`. A stray value in the caller's environment is overridden.
+- Not covered: `stats --release`, `export` column order, `ses` alpha selection, `direction` thresholds, `init`, and `read_records` with a JSON array.
+- No file in the suite checks `tools/build_agent.py --check` as a CLI. It checks `B.build` directly.
 <!-- wiki:narrative:end -->

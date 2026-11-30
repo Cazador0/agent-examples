@@ -34,5 +34,55 @@ _None._
 - Tests that import this folder: _none_
 <!-- wiki:auto:end -->
 <!-- wiki:narrative:start -->
-_Narrative pending._
+## Purpose
+
+`make_synthetic.py` writes fake UAT data so every ledger command can run without Jira. It is the demo and the test fixture for the kit README's two-minute tour and its backtest rehearsal. All keys start with `SYN-` (release names `SYN-R1`, `SYN-R2`, ...), so a fake record cannot pass for a real one (docstring, `make_synthetic.py:6`). Users run it by hand. `tests/test_kit.py` runs it once (`test_the_readme_rehearsal_on_synthetic_data_runs_end_to_end`).
+
+## How it works
+
+`main` (`make_synthetic.py:36`) takes `--out` (required), `--closed` (default 7) and `--seed` (default 7).
+
+1. Seeds `random.Random(seed)`, so the same seed gives the same output (`:42`).
+2. Writes `<out>/ledger/releases.csv` with `--closed` closed releases plus one open release (`:45` to `:53`). Columns match `RELEASE_COLUMNS` in `uat_ledger.py`. Each row gets story and merged-PR counts from small formulas. `story_points`, `uat_test_executions` and `notes` hold "" or "synthetic".
+3. For each release, creates `COUNTS[i % 12]` bug records (`:55` to `:79`). COUNTS is 14, 11, 16, 12, 15, 10, 13, 9, 12, 11, 14, 10.
+4. Writes all records to `<out>/batch.jsonl`, not into the ledger. The user must run `init` and `upsert --from batch.jsonl` next.
+5. Calls `write_backtest` (`:88`) with the first 20 records.
+
+## Key data structures
+
+All are module constants.
+
+- `APPS`: five Guidewire-style apps (PolicyCenter, ClaimCenter, BillingCenter, ContactManager, Integration), each with 2 to 5 components.
+- `LAYER`: component to layer (rules, config, ui, batch, integration, api).
+- `CATS`: 9 category codes with TEST listed twice, so TEST is twice as likely.
+- `ESCAPE`, `CATCH`, `AC`: category to escape reason, catch level and AC issue. These make fake records internally consistent with the codebook.
+
+A generated bug record has all 8 always-required and 8 standard fields, `impact_score` 1 to 5, `policy_number` (`SYN-POL-nnnnn`), `market`, `transaction_type`, and `change_origin`. Confirmed records carry one evidence item with a fixed `quote`. About 25 percent get a random origin (human, agent-assisted or mixed) with `origin_evidence`.
+
+## Algorithms and business logic
+
+- Root-cause status is drawn from Confirmed, Suspected, Suspected, Unconfirmed, so half are Suspected (`:61`).
+- Only Confirmed records get evidence. This satisfies the validator rule that a Confirmed cause needs evidence.
+- `write_backtest` builds two CSVs from the 20-bug sample:
+  - `answers.csv`: team category equals the generated category except at index 7, which is changed. Category match is 19 of 20, exactly the 95 percent target. `cause_clear` is yes for Confirmed bugs and no otherwise. `cause_verdict` is right for Confirmed bugs.
+  - `original-results.csv`: a stand-in for the old prompt. Categories are wrong at indexes 2, 7 and 11. The first half of the unclear bugs are marked Confirmed with verdict wrong.
+- Result: scoring the original fails (wrong Confirmed causes, 17 of 20 categories). Scoring the ledger with the original as baseline passes. The README says the numbers are invented and prove nothing about any prompt.
+
+## Relationships
+
+- Imports: argparse, csv, json, pathlib, random. No in-repo imports, no environment variables, no network.
+- Writes: `<out>/ledger/releases.csv`, `<out>/batch.jsonl`, `<out>/backtest/answers.csv`, `<out>/backtest/original-results.csv`.
+- Output formats must match `uat_ledger.py`: release columns, record fields, codebook codes (`TEST`, `INT`, `DATA`, `ENV`, `UI`, `REG`, `REQ`, `PROC`), and the two backtest CSV headers.
+
+## Extension points and gotchas
+
+- To add a component, add it to `APPS` and `LAYER`. A missing `LAYER` entry raises KeyError.
+- More than 12 releases reuse COUNTS and also reuse months: dates use `(i % 12) + 1`, so release 13 repeats month 01 (`:52`). The ledger does not check dates, so nothing fails.
+- The first 20 records fall in the first two releases. The backtest sample therefore comes from early releases only.
+- The sample size of 20 is fixed at the call (`records[:20]`, `:85`). With fewer than 20 records, the sample is smaller and the acceptance sample-size criterion fails.
+- The backtest rehearsal depends on random statuses. With `--seed 7` and defaults the test passes. A seed with no unclear bugs in the sample would make the honest-uncertainty rate undefined and the result "incomplete".
+
+## Tests
+
+No test file targets this script directly. `test_the_readme_rehearsal_on_synthetic_data_runs_end_to_end` in `tests/test_kit.py:384` generates data with `--closed 7`, runs `init` and `upsert`, then asserts the original run scores exit 1 and the agent run scores exit 0. Not tested: other `--closed` values, other seeds, the release CSV contents, and the 12-release wrap.
 <!-- wiki:narrative:end -->

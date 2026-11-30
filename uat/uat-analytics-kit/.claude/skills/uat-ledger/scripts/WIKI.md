@@ -85,5 +85,82 @@ _None._
 - Tests that import this folder: _none_
 <!-- wiki:auto:end -->
 <!-- wiki:narrative:start -->
-_Narrative pending._
+## Purpose
+
+`uat_ledger.py` is the only code that reads or writes the UAT ledger and the only source of numbers in a report. It is one standard-library file of 1217 lines. The `uat` agent calls it through Bash (allowed without a prompt by `.claude/settings.json`). `tools/stop_gate.py` and `tests/test_kit.py` call it too. The module docstring states the rule: every number in a report comes from this script (`uat_ledger.py:16`).
+
+## How it works
+
+`main` (`uat_ledger.py:1162`) builds an argparse sub-command per verb. Each takes `--root` (default `.`) and dispatches to a `cmd_*` function. The return value is the exit code.
+
+1. `init` (`:240`) creates `ledger/`, `snapshots/`, `reports/`, `writeback/{proposed,approved,applied}`, an empty `bugs.jsonl`, a header-only `releases.csv` and a `codebook.json` copied from `DEFAULT_CODEBOOK`. It never overwrites.
+2. `upsert --from FILE` (`:277`) reads JSON Lines or a JSON array and requires `bug_key` on every record. It refuses records in a snapshot-frozen release unless `--force`. It sets defaults for `schema_version`, `taxonomy_version` and `analyzed_at`, merges by `bug_key` with `dict.update`, and rewrites the whole file through `write_bugs`.
+3. `validate` (`:423`) runs `validate_ledger` (`:377`) and prints JSON with `result`, `errors`, `warnings`, `summary`. Exit 1 on any error.
+4. `stats` (`:561`) runs `compute_stats` (`:479`): per-release summaries, a cumulative summary, trend, patterns, exposure completeness and data-quality shares.
+5. `forecast` (`:722`) runs `compute_forecast` (`:636`), which calls `compute_stats` first.
+6. `snapshot` (`:729`) freezes one closed release as `ledger/snapshots/<release>.json` with a SHA-256 of its records.
+7. `export` (`:751`) writes a flat CSV. List and dict fields become JSON strings.
+8. `report` (`:976`) renders Markdown (`render_md`) or HTML (`render_html`) from stats JSON, optional forecast JSON and an optional narrative JSON.
+9. `acceptance` (`:1143`) scores a backtest. Exit 0 pass, 1 fail, 2 incomplete.
+
+## Key data structures
+
+There are no classes. Records are plain dicts.
+
+- Bug record: `REQUIRED_ALWAYS` lists 8 fields (bug_key, release, summary, status, severity, depth, root_cause_status, category). `REQUIRED_STANDARD` lists 8 more, required at depth `standard` or `full`. Optional: `evidence` (items with `type`, `ref`, `quote`), `alternatives`, `missing_evidence`, `links`, `impact_score` (integer 1 to 5), `change_origin` with `origin_evidence`, `created`, `resolved`.
+- Keys that start with `_` (`_line`, `_order`) are loader bookkeeping. `clean` (`:195`) strips them before writing.
+- Release row from `releases.csv`: `release`, `order`, `status` (planned, open, closed), `uat_start`, `uat_end`, four exposure columns (`stories`, `story_points`, `merged_prs`, `uat_test_executions`), `notes`. Rows sort by `order`, then `uat_end`, then file line.
+- Codebook: 11 categories plus escape reasons, catch levels, AC issues, layers, severities, root-cause statuses, origins and depths. The file in `ledger/` wins over `DEFAULT_CODEBOOK` (`load_codebook`, `:145`).
+- Snapshot file: `release`, `frozen_at`, `bugs`, `records_sha256`, `summary`.
+- Scorecard: `result`, a `criteria` list (id, label, value, target, status), `category_mismatches`, `confirmed_wrong_keys`, `confirmed_unjudged_keys`, `missing_keys`.
+
+## Algorithms and business logic
+
+Validation (`check_record`, `:320`):
+- A Confirmed cause needs at least one evidence item. Depth `quick` can never be Confirmed.
+- A `change_origin` other than `unknown` needs `origin_evidence`.
+- Enum fields must be codebook codes. `release` must exist in `releases.csv`. A duplicate `bug_key` is an error. An evidence `quote` over 300 characters warns.
+- A snapshot whose hash no longer matches its release records is an error (`:410`), or a warning with `--allow-drift`.
+
+Statistics:
+- `automatable_before_uat` counts catch levels unit, api, integration and e2e-ui. `catchable_before_uat` adds manual. Shares use classified bugs (catch level not `unknown`) as the denominator and also report share of all.
+- `direction` (`:463`) compares the last closed release with the mean of earlier ones. Within 15 percent is flat. Fewer than 3 closed releases gives "insufficient history".
+- Trend and forecast use closed releases only.
+- A pattern is a category and component pair with 2 or more bugs.
+- Rates per 100 are computed for every exposure with a value. Reports may use only measures passed as `--trusted`.
+
+Forecast stages (`compute_forecast`):
+- Stage 0, under 3 closed releases (`--min-indicative`): no forecast.
+- Stage 1, 3 to 5: median as point, min and max as range, label "indicative".
+- Stage 2, 6 or more (`--min-model`): backtests naive_last, mean, median and ses. With a trusted, complete exposure plus `--planned`, it also tests rate_mean and rate_last. Folds start at the 4th release (`min_train = 3`). The lowest mean absolute error wins, and ties go to the earlier row in `METHODS`, the simpler one. A model is reported only if it beats naive_last by `--min-skill` (0.10). Otherwise the naive value is reported with label "naive baseline".
+- Interval: point plus or minus the 80th percentile of backtest errors with 4 or more folds, else the largest error. Low is clamped at 0.
+- `ses` picks alpha from 0.2, 0.4, 0.6, 0.8 by lowest in-sample error (`best_alpha`, `:575`).
+
+Acceptance (`compute_acceptance`, `:1025`):
+- Criteria: sample size at least 20. Confirmed causes judged wrong: at most 0. Category match at least 95 percent, compared by count so 19 of 20 passes. Honest uncertainty: the share of `cause_clear = no` bugs kept at Suspected or Unconfirmed must reach the baseline scorecard's value. Ledger validates (ledger mode only).
+- A Confirmed cause with no verdict gives status "not judged", so the result is "incomplete" and never "pass".
+- Bugs missing from the run count against category match.
+
+## Relationships
+
+- Imports: standard library only (argparse, csv, datetime, hashlib, html, json, math, pathlib, statistics, sys, collections).
+- Files read: `ledger/bugs.jsonl`, `releases.csv`, `codebook.json`, snapshot JSON, answer and result CSVs, stats, forecast and narrative JSON.
+- Files written: the same ledger files, `ledger/snapshots/*.json`, report and CSV outputs. `write_bugs` writes `bugs.jsonl.tmp` and then replaces the file.
+- No network calls and no environment variables.
+- Callers: `tools/stop_gate.py` (subprocess), `tests/test_kit.py` (import and subprocess), the `uat` agent.
+
+## Extension points and gotchas
+
+- Add a category by appending to `ledger/codebook.json`. Never rename or reuse a code.
+- Add a forecast method with a new row in `METHODS`. Row order sets tie preference.
+- `P()` defines a `runs` path (`ledger/runs.jsonl`, `:103`) that nothing reads. It is dead.
+- `upsert` merges with `dict.update`, so a list field in a new record replaces the old list.
+- `compute_stats` discards load errors from `load_bugs`. A malformed line is skipped silently in stats and reported only by `validate`.
+- `snapshot` calls `validate_ledger(allow_drift=True)` and refuses if any error remains.
+- `forecast --trusted` takes one measure. `stats --trusted` is repeatable.
+- Narrative JSON keys: headline, findings, actions, dev_focus_gap, assumptions, limitations.
+
+## Tests
+
+`tests/test_kit.py` imports this file with `importlib` and also runs it as a subprocess. It covers validation rules, stats shares, patterns, forecast stages with hand-calculated errors (naive 3.75, mean 1.754), snapshot write-once and drift, upsert merge, HTML escaping and the acceptance outcomes. Untested: `ses` alpha choice, `direction` thresholds, `init` output, Markdown table content, and `export` beyond one row check.
 <!-- wiki:narrative:end -->
